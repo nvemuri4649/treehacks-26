@@ -358,40 +358,68 @@ struct AgentChatView: View {
                 statPill(count: report.keptCount, label: "Kept", color: .green)
             }
 
-            //Entity list
+            //Entity list — shows what was dereferenced
             if !report.entities.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Detected Entities")
+                    Text("Dereferenced PII")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .textCase(.uppercase)
 
                     ForEach(report.entities) { entity in
-                        HStack(spacing: 6) {
-                            Image(systemName: entity.actionIcon)
-                                .font(.system(size: 8))
-                                .foregroundColor(entityColor(entity.action))
-                                .frame(width: 12)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Image(systemName: entity.actionIcon)
+                                    .font(.system(size: 8))
+                                    .foregroundColor(entityColor(entity.action))
+                                    .frame(width: 12)
 
-                            Text(entity.typeLabel)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.primary.opacity(0.7))
+                                Text(entity.typeLabel)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.primary.opacity(0.7))
 
-                            Spacer()
+                                Spacer()
 
-                            if let hint = entity.hint {
-                                Text("~ \(hint)")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                Text(entity.action)
+                                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(entityColor(entity.action))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(entityColor(entity.action).opacity(0.12), in: Capsule())
                             }
 
-                            Text(entity.action)
-                                .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                                .foregroundColor(entityColor(entity.action))
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(entityColor(entity.action).opacity(0.12), in: Capsule())
+                            //Show the token → original mapping
+                            if let token = entity.token, let original = entity.original {
+                                HStack(spacing: 4) {
+                                    Text(original)
+                                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                        .foregroundColor(entityColor(entity.action).opacity(0.9))
+                                        .lineLimit(1)
+
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 7, weight: .bold))
+                                        .foregroundStyle(.quaternary)
+
+                                    Text(token)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(.primary.opacity(0.5))
+                                        .lineLimit(1)
+                                }
+                                .padding(.leading, 18)
+                            }
+
+                            if let hint = entity.hint {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "aqi.medium")
+                                        .font(.system(size: 7))
+                                        .foregroundColor(.yellow.opacity(0.6))
+                                    Text("Cloud sees: \(hint)")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                .padding(.leading, 18)
+                            }
                         }
                     }
                 }
@@ -564,13 +592,22 @@ struct AgentChatView: View {
             pipelineModel.currentStage = stage
             pipelineModel.isActive = true
         case .response(let text, let model, _, let sanitizedPrompt, let privacyReport):
-            messages.append(ChatMessage(
+            let msg = ChatMessage(
                 role: .assistant,
                 text: text,
                 model: model,
                 sanitizedPrompt: sanitizedPrompt,
                 privacyReport: privacyReport
-            ))
+            )
+            messages.append(msg)
+
+            //Auto-expand privacy panel when PII was detected
+            if let report = privacyReport, report.protectedCount > 0 {
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    expandedPrivacyId = msg.id
+                }
+            }
+
             isProcessing = false
             pipelineModel.currentStage = nil
             pipelineModel.isActive = false

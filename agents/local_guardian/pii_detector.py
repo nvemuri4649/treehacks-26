@@ -63,11 +63,54 @@ _REGEX_PATTERNS: list[tuple[str, re.Pattern]] = [
     #── Critical identifiers ──────────────────────────────────────────
     (
         "SSN",
-        re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
+        re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),                     # 123-45-6789
+    ),
+    (
+        "SSN",
+        re.compile(r"\b\d{3}\s\d{2}\s\d{4}\b"),                   # 123 45 6789
+    ),
+    (
+        "SSN",
+        re.compile(
+            r"(?i)(?:ssn|social\s*security(?:\s*(?:number|no\.?|#))?)"
+            r"\s*[:=]?\s*(\d{3}[-\s]?\d{2}[-\s]?\d{4}|\d{9})"
+        ),                                                          # SSN: 123456789
     ),
     (
         "CREDIT_CARD",
         re.compile(r"\b(?:\d{4}[-\s]?){3}\d{4}\b"),
+    ),
+    #── Names (regex fallback when spaCy is unavailable) ──────────────
+    #  Catches patterns like "my name is John Smith", "I'm Jane Doe",
+    #  "Mr. John Smith", and similar introductions.
+    #  Name parts must be Capitalized words (case-sensitive capture).
+    (
+        "PERSON",
+        re.compile(
+            r"[Mm]y\s+[Nn]ame\s+[Ii]s\s+"
+            r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})"
+            r"|[Ii](?:'m|\s+[Aa]m)\s+[Cc]alled?\s+"
+            r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})"
+            r"|[Tt]his\s+[Ii]s\s+"
+            r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})"
+        ),
+    ),
+    (
+        "PERSON",
+        re.compile(
+            r"\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|Sir|Madam|Lord|Lady)"
+            r"\.?\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b"
+        ),
+    ),
+    (
+        "PERSON",
+        re.compile(
+            r"(?:[Ff]rom|[Bb]y|[Tt]o|[Ff]or|[Cc]ontact|[Aa]uthor|"
+            r"[Pp]atient|[Cc]lient|[Ee]mployee|[Rr]esident|[Tt]enant|"
+            r"[Ss]ender|[Rr]ecipient|[Ss]igned|[Pp]erson|[Ii]ndividual)"
+            r"\s*[:=]?\s+"
+            r"([A-Z][a-z]+\s+(?:[A-Z]\.?\s+)?[A-Z][a-z]+)"
+        ),
     ),
     #── Contact information ───────────────────────────────────────────
     (
@@ -117,15 +160,37 @@ _REGEX_PATTERNS: list[tuple[str, re.Pattern]] = [
         "DATE",
         re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
     ),
-    #── Geographic ────────────────────────────────────────────────────
+    #── Geographic — addresses ────────────────────────────────────────
+    #  Standard US street address (with optional apt/suite/unit)
     (
         "ADDRESS",
         re.compile(
             r"\b\d{1,6}\s+[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*"
             r"\s+(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|"
-            r"Lane|Ln|Court|Ct|Way|Place|Pl|Circle|Cir|Terrace|Ter)"
-            r"\.?\b",
+            r"Lane|Ln|Court|Ct|Way|Place|Pl|Circle|Cir|Terrace|Ter|"
+            r"Parkway|Pkwy|Highway|Hwy|Pike|Trail|Trl|Path|Run|Loop)"
+            r"\.?"
+            r"(?:\s*,?\s*(?:Apt|Suite|Ste|Unit|#)\s*\.?\s*\w+)?"
+            r"\b",
             re.IGNORECASE,
+        ),
+    ),
+    #  Address with city, state (e.g. "123 Main St, Springfield, IL 62704")
+    (
+        "ADDRESS",
+        re.compile(
+            r"\b\d{1,6}\s+[A-Z][a-zA-Z]+(?:\s+[A-Za-z]+)*"
+            r"\s*,\s*[A-Z][a-zA-Z]+(?:\s+[A-Za-z]+)*"
+            r"\s*,?\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?\b"
+        ),
+    ),
+    #  "address:" or "lives at" followed by content
+    (
+        "ADDRESS",
+        re.compile(
+            r"(?i)(?:address|lives?\s+at|located\s+at|resides?\s+at)\s*"
+            r"[:=]?\s*"
+            r"(\d{1,6}\s+[A-Za-z].{5,60})",
         ),
     ),
     (
@@ -183,15 +248,35 @@ _SPACY_TYPE_MAP: dict[str, str] = {
 
 
 def _detect_regex(text: str) -> list[PIISpan]:
-    """Run all compiled regex patterns over *text*."""
+    """Run all compiled regex patterns over *text*.
+
+    When a pattern contains capturing groups, the **first non-None
+    group** is reported as the PII value and its span boundaries are
+    used.  This allows context-anchor patterns like
+    ``my name is (John Smith)`` to capture only the name.
+    """
     spans: list[PIISpan] = []
     for pii_type, pattern in _REGEX_PATTERNS:
         for match in pattern.finditer(text):
+            # Find the first non-None capturing group
+            pii_text = None
+            pii_start = pii_end = 0
+            if match.lastindex:
+                for gi in range(1, match.lastindex + 1):
+                    if match.group(gi) is not None:
+                        pii_text = match.group(gi)
+                        pii_start = match.start(gi)
+                        pii_end = match.end(gi)
+                        break
+            if pii_text is None:
+                pii_text = match.group()
+                pii_start = match.start()
+                pii_end = match.end()
             spans.append(
                 PIISpan(
-                    text=match.group(),
-                    start=match.start(),
-                    end=match.end(),
+                    text=pii_text,
+                    start=pii_start,
+                    end=pii_end,
                     pii_type=pii_type,
                     detection_method="regex",
                     confidence=0.95,

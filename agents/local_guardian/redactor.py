@@ -45,6 +45,7 @@ class EntityReport:
     pii_type: str
     action: str  # KEEP | BLUR | REDACT
     token: str | None = None
+    original: str | None = None  # the original PII value that was replaced
     hint: str | None = None  # blurred approximation, if applicable
 
 
@@ -195,6 +196,7 @@ def redact(text: str, session_id: str) -> tuple[str, dict[str, str]]:
                         pii_type=span.pii_type,
                         action="BLUR",
                         token=token,
+                        original=original,
                         hint=blurred_value,
                     )
                 )
@@ -202,13 +204,13 @@ def redact(text: str, session_id: str) -> tuple[str, dict[str, str]]:
                 #No blur strategy — fall through to REDACT presentation
                 redacted_count += 1
                 entity_reports.append(
-                    EntityReport(pii_type=span.pii_type, action="REDACT", token=token)
+                    EntityReport(pii_type=span.pii_type, action="REDACT", token=token, original=original)
                 )
         else:
             #REDACT
             redacted_count += 1
             entity_reports.append(
-                EntityReport(pii_type=span.pii_type, action="REDACT", token=token)
+                EntityReport(pii_type=span.pii_type, action="REDACT", token=token, original=original)
             )
 
     #── 5. CONTEXT HINTS (kept local only — NEVER sent to cloud) ─────

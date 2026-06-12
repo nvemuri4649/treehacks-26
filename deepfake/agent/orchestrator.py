@@ -16,8 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, AsyncGenerator, Optional
 
-from claude_agent_sdk import (
-    ClaudeAgentOptions,
+from claude_code_sdk import (
+    ClaudeCodeOptions,
     ClaudeSDKClient,
     AssistantMessage,
     TextBlock,
@@ -109,9 +109,9 @@ class DeepfakeDetectionAgent:
             ],
         )
 
-    def _create_options(self, mcp_server) -> ClaudeAgentOptions:
+    def _create_options(self, mcp_server) -> ClaudeCodeOptions:
         """Configure the Claude Agent with tools and permissions."""
-        return ClaudeAgentOptions(
+        return ClaudeCodeOptions(
             system_prompt=SYSTEM_PROMPT,
             mcp_servers={"df": mcp_server},
             allowed_tools=[

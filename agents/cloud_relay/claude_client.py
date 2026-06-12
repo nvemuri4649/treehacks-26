@@ -16,9 +16,9 @@ import base64
 from typing import Optional
 
 import anthropic
-from claude_agent_sdk import (
+from claude_code_sdk import (
     query,
-    ClaudeAgentOptions,
+    ClaudeCodeOptions,
     AssistantMessage,
     TextBlock,
     ResultMessage,
@@ -75,7 +75,7 @@ async def send_text(
             f"Current request:\n{prompt}"
         )
 
-    options = ClaudeAgentOptions(
+    options = ClaudeCodeOptions(
         system_prompt=_CLOUD_SYSTEM_PROMPT,
         max_turns=5,
     )

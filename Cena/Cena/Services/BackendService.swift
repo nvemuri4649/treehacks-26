@@ -230,8 +230,40 @@ extension NSImage {
         return NSImage(cgImage: out, size: self.size)
     }
 
-    /// Optional finalization pass (e.g. for export). No visible markers applied.
+    /// Finalization pass — stamps a black pixel block (top-left) and a white
+    /// pixel block (bottom-left) as an encrypted-image signature.
     func applyFinalization() -> NSImage {
-        return self
+        guard let cgSrc = self.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return self
+        }
+
+        let w = cgSrc.width
+        let h = cgSrc.height
+        let blockSize = max(8, min(w, h) / 40)    // scale with image, ~27 px on 1080p
+
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil, width: w, height: h,
+            bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return self }
+
+        // Draw the original image
+        ctx.draw(cgSrc, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+        // CG origin is bottom-left:
+        //   visual top-left    → CG (0, h - blockSize)
+        //   visual bottom-left → CG (0, 0)
+
+        // Black block — visual top-left
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: h - blockSize, width: blockSize, height: blockSize))
+
+        // White block — visual bottom-left
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: blockSize, height: blockSize))
+
+        guard let out = ctx.makeImage() else { return self }
+        return NSImage(cgImage: out, size: self.size)
     }
 }

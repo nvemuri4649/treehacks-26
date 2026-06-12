@@ -2,10 +2,9 @@
     "_comment": "Named GPU backends for Cena encryption. Add your own or edit URLs.",
     "backends": {
         "gx10": {
-            "url": "http://127.0.0.1:8888",
-            "description": "ASUS DGX Spark via SSH tunnel",
-            "ssh": "asus@gx10-4a58",
-            "type": "ssh"
+            "url": "https://t1cjlpi9fi35i6-8888.proxy.runpod.net",
+            "description": "DGX Spark",
+            "type": "runpod"
         },
         "runpod": {
             "url": "https://{POD_ID}-8888.proxy.runpod.net",

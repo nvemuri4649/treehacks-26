@@ -222,8 +222,21 @@ def _co_occurrence_boost(all_spans: list["PIISpan"]) -> float:
     return 0.15
 
 
-def _decide_action(sensitivity: float, utility: float) -> str:
-    """Map (sensitivity, utility) to an action string."""
+#Types that must ALWAYS be redacted regardless of sensitivity/utility score
+_FORCE_REDACT_TYPES: frozenset[str] = frozenset({
+    "SSN", "PERSON", "ADDRESS", "CREDIT_CARD", "PASSPORT",
+    "DRIVER_LICENSE", "BANK_ACCOUNT",
+})
+
+
+def _decide_action(sensitivity: float, utility: float, pii_type: str = "") -> str:
+    """Map (sensitivity, utility) to an action string.
+
+    Certain critical types (SSN, PERSON, ADDRESS, etc.) are forced to
+    REDACT unconditionally.
+    """
+    if pii_type in _FORCE_REDACT_TYPES:
+        return "REDACT"
     if sensitivity >= 0.80:
         return "REDACT"
     if sensitivity >= 0.50:
@@ -257,7 +270,7 @@ def score_spans(spans: list["PIISpan"], text: str) -> list[ScoredSpan]:
         ctx_boost = _context_boost(span, text)
         final_sens = min(1.0, base_sens + ctx_boost + co_boost)
         utility = _BASE_UTILITY.get(span.pii_type, 0.30)
-        action = _decide_action(final_sens, utility)
+        action = _decide_action(final_sens, utility, span.pii_type)
 
         scored.append(
             ScoredSpan(

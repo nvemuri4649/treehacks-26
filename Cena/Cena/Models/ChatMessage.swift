@@ -16,6 +16,7 @@ struct PrivacyEntityReport: Identifiable {
     let piiType: String
     let action: String   // "KEEP", "BLUR", "REDACT"
     let token: String?
+    let original: String?   // the original PII value that was replaced
     let hint: String?
 
     var actionIcon: String {
@@ -66,6 +67,7 @@ struct PrivacyReport {
                 piiType: e["pii_type"] as? String ?? "UNKNOWN",
                 action: e["action"] as? String ?? "KEEP",
                 token: e["token"] as? String,
+                original: e["original"] as? String,
                 hint: e["hint"] as? String
             )
         }

@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from claude_agent_sdk import tool
+from claude_code_sdk import tool
 
 from deepfake.core.config import settings
 

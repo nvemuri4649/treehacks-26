@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from claude_agent_sdk import tool
+from claude_code_sdk import tool
 
 from deepfake.core.face_engine import FaceEngine, FaceComparisonResult
 

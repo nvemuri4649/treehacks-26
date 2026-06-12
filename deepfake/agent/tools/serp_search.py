@@ -11,7 +11,7 @@ import json
 import logging
 from typing import Any
 
-from claude_agent_sdk import tool
+from claude_code_sdk import tool
 
 from deepfake.core.search_engine import SerpSearchEngine, PlatformCrawler
 

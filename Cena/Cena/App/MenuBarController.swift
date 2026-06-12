@@ -180,8 +180,9 @@ class MenuBarController: NSObject {
     }
 
     private func backendStatusText() -> String {
-        let backendName = appState.settings.selectedBackend.capitalized
-        return "Backend: \(backendName)"
+        let key = appState.settings.selectedBackend
+        let displayName = appState.backendConfig?.backends[key]?.description ?? key.capitalized
+        return "Backend: \(displayName)"
     }
 
     //MARK: - Menu Actions
